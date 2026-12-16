@@ -23,7 +23,6 @@ export const MENU_SECTIONS: MenuSection[] = [
     id: "playlists",
     label: "My Playlists",
     description: "Add, rename, refresh and switch between your M3U playlists.",
-    plannedPhase: 4,
     group: "library",
   },
   {

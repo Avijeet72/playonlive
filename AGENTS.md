@@ -36,3 +36,5 @@ use the editor.
 - The app is dark-only: dark values sit in `:root` in `src/styles.css`, there is no `.dark` block. Why: no light theme exists.
 - Playback lives in `src/hooks/use-stream-player.ts`; which engine to try, and in what order, is decided by the pure functions in `src/lib/stream-plan.ts`. Why: the engine order is a product rule and must stay unit-testable.
 - `hls.js` is loaded only with a dynamic `import()` inside the player hook, never statically. Why: it is browser-only and pages are server-rendered.
+- Saved playlists live on the device in IndexedDB and are read and written only through `src/lib/playlist-store.ts`; `src/hooks/use-playlists.ts` is the only caller. Why: the user chose device storage, and one door keeps data from being lost by accident.
+- Playlists are downloaded by the browser itself (`src/lib/playlist-fetch.ts`), never through a server proxy. Why: the user requires that browser security rules are not bypassed.

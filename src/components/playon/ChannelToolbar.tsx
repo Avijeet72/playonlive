@@ -1,9 +1,11 @@
-import { ChevronDown, ListVideo, Search } from "lucide-react";
+import { Search } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
 type ChannelToolbarProps = {
-  playlistName: string;
+  playlistSelector: ReactNode;
+  showSampleBadge: boolean;
   channelCount: number;
   categories: string[];
   activeCategory: string;
@@ -12,10 +14,10 @@ type ChannelToolbarProps = {
   onSearchChange: (value: string) => void;
 };
 
-// Phase 1: interface only. Search and category filtering are wired up in Phase 5,
-// the playlist selector in Phase 4.
+// Search and category filtering are interface only until Phase 5.
 export function ChannelToolbar({
-  playlistName,
+  playlistSelector,
+  showSampleBadge,
   channelCount,
   categories,
   activeCategory,
@@ -26,16 +28,7 @@ export function ChannelToolbar({
   return (
     <section aria-label="Channel toolbar" className="flex flex-col gap-2">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
-        <button
-          type="button"
-          aria-label={`Playlist: ${playlistName}`}
-          aria-disabled="true"
-          className="flex h-8 min-w-0 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-left text-xs font-medium text-foreground outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:w-56"
-        >
-          <ListVideo className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate">{playlistName}</span>
-          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        </button>
+        {playlistSelector}
 
         <div className="order-3 col-span-2 sm:order-none sm:col-span-1">
           <label className="relative block">
@@ -55,9 +48,11 @@ export function ChannelToolbar({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          <span className="rounded-sm border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-primary">
-            Sample data
-          </span>
+          {showSampleBadge ? (
+            <span className="rounded-sm border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-primary">
+              Sample data
+            </span>
+          ) : null}
           <p data-testid="channel-count" className="text-xs tabular-nums text-muted-foreground">
             <span className="font-semibold text-foreground">{channelCount}</span> channels
           </p>

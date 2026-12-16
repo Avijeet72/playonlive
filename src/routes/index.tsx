@@ -1,13 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { AppHeader } from "@/components/playon/AppHeader";
 import { ChannelGrid } from "@/components/playon/ChannelGrid";
 import { ChannelToolbar } from "@/components/playon/ChannelToolbar";
 import { MenuPanel } from "@/components/playon/MenuPanel";
+import { PlaylistManager } from "@/components/playon/PlaylistManager";
+import { PlaylistSelector } from "@/components/playon/PlaylistSelector";
+import { ShowMoreChannels } from "@/components/playon/ShowMoreChannels";
 import { VideoPlayer } from "@/components/playon/VideoPlayer";
 import { MENU_SECTIONS, type MenuSectionId } from "@/data/menu-sections";
-import { SAMPLE_CATEGORIES, SAMPLE_CHANNELS, SAMPLE_PLAYLIST_NAME } from "@/data/sample-channels";
+import { SAMPLE_CHANNELS, SAMPLE_PLAYLIST_NAME } from "@/data/sample-channels";
+import { usePlaylists } from "@/hooks/use-playlists";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -31,33 +35,79 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
+/** How many channel cards are drawn at first, and added by each "Show more". */
+const GRID_STEP = 300;
+const SAMPLE_KEY = "sample";
+
 function Index() {
-  const [activeChannelId, setActiveChannelId] = useState<string | undefined>(
-    SAMPLE_CHANNELS[0]?.id,
-  );
-  // Phase 1: these only hold what the toolbar shows. Filtering arrives in Phase 5.
+  const library = usePlaylists();
+  // The sample channels stand in only while no playlist is saved on this device.
+  const usingSample = library.ready && library.playlists.length === 0;
+  const channels = usingSample ? SAMPLE_CHANNELS : library.channels;
+  const activePlaylist = library.playlists.find((playlist) => playlist.id === library.activeId);
+  const playlistKey = usingSample ? SAMPLE_KEY : library.activeId;
+  const isLoading = !library.ready || library.channelsLoading;
+
+  const [activeChannelId, setActiveChannelId] = useState<string | undefined>(undefined);
+  // Search and category only hold what the toolbar shows. Filtering arrives in Phase 5.
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
-
   const [openSectionId, setOpenSectionId] = useState<MenuSectionId | undefined>(undefined);
+  // Playback and the "show more" position belong to one playlist: opening another
+  // playlist starts again from a stopped player and the first cards.
+  const [startedIn, setStartedIn] = useState<string | undefined>(undefined);
+  const [grid, setGrid] = useState<{ key: string | undefined; count: number }>({
+    key: undefined,
+    count: GRID_STEP,
+  });
+
+  const categories = useMemo(
+    () => ["All", ...new Set(channels.map((channel) => channel.category))],
+    [channels],
+  );
 
   const openSection = MENU_SECTIONS.find((section) => section.id === openSectionId);
-  const activeChannel = SAMPLE_CHANNELS.find((channel) => channel.id === activeChannelId);
-  // Nothing is loaded until the viewer presses play or picks a channel.
-  const [playbackStarted, setPlaybackStarted] = useState(false);
+  const activeChannel = channels.find((channel) => channel.id === activeChannelId) ?? channels[0];
+  const playbackStarted = playlistKey !== undefined && startedIn === playlistKey;
+  const visibleCount = grid.key === playlistKey ? grid.count : GRID_STEP;
+  const visibleChannels =
+    channels.length > visibleCount ? channels.slice(0, visibleCount) : channels;
+
+  // Another playlist always opens with the player stopped, even one that was playing before.
+  useEffect(() => {
+    setStartedIn(undefined);
+  }, [playlistKey]);
+
+  const openPlaylist = (playlistId: string) => {
+    setStartedIn(undefined);
+    void library.activate(playlistId);
+  };
 
   const selectChannel = (id: string) => {
     setActiveChannelId(id);
-    setPlaybackStarted(true);
+    setStartedIn(playlistKey);
   };
 
   const stepChannel = (offset: number) => {
-    const count = SAMPLE_CHANNELS.length;
+    const count = channels.length;
     if (count === 0) return;
-    const current = SAMPLE_CHANNELS.findIndex((channel) => channel.id === activeChannelId);
-    const next = SAMPLE_CHANNELS[(Math.max(current, 0) + offset + count) % count];
+    const current = channels.findIndex((channel) => channel.id === activeChannel?.id);
+    const next = channels[(Math.max(current, 0) + offset + count) % count];
     if (next) selectChannel(next.id);
   };
+
+  const playlistsBody = (
+    <PlaylistManager
+      playlists={library.playlists}
+      activeId={library.activeId}
+      onAddUrl={library.addFromUrl}
+      onAddFile={library.addFromFile}
+      onOpen={openPlaylist}
+      onRefresh={library.refresh}
+      onRename={library.rename}
+      onDelete={library.remove}
+    />
+  );
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -66,29 +116,58 @@ function Index() {
         <VideoPlayer
           channel={activeChannel}
           started={playbackStarted}
-          onStart={() => setPlaybackStarted(true)}
-          canStep={SAMPLE_CHANNELS.length > 1}
+          onStart={() => setStartedIn(playlistKey)}
+          canStep={channels.length > 1}
           onPrevious={() => stepChannel(-1)}
           onNext={() => stepChannel(1)}
         />
         <div className="flex flex-col gap-2.5 px-2 pt-2.5 sm:px-0 sm:pt-4">
           <ChannelToolbar
-            playlistName={SAMPLE_PLAYLIST_NAME}
-            channelCount={SAMPLE_CHANNELS.length}
-            categories={SAMPLE_CATEGORIES}
+            playlistSelector={
+              <PlaylistSelector
+                currentName={
+                  usingSample ? SAMPLE_PLAYLIST_NAME : (activePlaylist?.name ?? "Loading…")
+                }
+                playlists={library.playlists}
+                activeId={library.activeId}
+                onSelect={openPlaylist}
+                onManage={() => setOpenSectionId("playlists")}
+              />
+            }
+            showSampleBadge={usingSample}
+            channelCount={channels.length}
+            categories={categories}
             activeCategory={activeCategory}
             onCategoryChange={setActiveCategory}
             search={search}
             onSearchChange={setSearch}
           />
-          <ChannelGrid
-            channels={SAMPLE_CHANNELS}
-            activeChannelId={activeChannelId}
-            onSelect={selectChannel}
-          />
+          {isLoading ? (
+            <p role="status" className="py-8 text-center text-xs text-muted-foreground">
+              Loading playlist…
+            </p>
+          ) : (
+            <>
+              <ChannelGrid
+                channels={visibleChannels}
+                activeChannelId={activeChannel?.id}
+                onSelect={selectChannel}
+              />
+              <ShowMoreChannels
+                shown={visibleChannels.length}
+                total={channels.length}
+                step={GRID_STEP}
+                onShowMore={() => setGrid({ key: playlistKey, count: visibleCount + GRID_STEP })}
+              />
+            </>
+          )}
         </div>
       </main>
-      <MenuPanel section={openSection} onClose={() => setOpenSectionId(undefined)} />
+      <MenuPanel
+        section={openSection}
+        {...(openSectionId === "playlists" ? { body: playlistsBody } : {})}
+        onClose={() => setOpenSectionId(undefined)}
+      />
     </div>
   );
 }

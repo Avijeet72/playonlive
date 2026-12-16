@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { MenuSection } from "@/data/menu-sections";
 
@@ -5,12 +7,14 @@ import { MENU_ICONS } from "./menu-icons";
 
 type MenuPanelProps = {
   section: MenuSection | undefined;
+  /** Real content for the open section, once its phase has built it. */
+  body?: ReactNode;
   onClose: () => void;
 };
 
 // One panel for every menu section. Each later phase replaces a section's body with its real
 // content; until then the body says plainly that the section is not built yet.
-export function MenuPanel({ section, onClose }: MenuPanelProps) {
+export function MenuPanel({ section, body, onClose }: MenuPanelProps) {
   const Icon = section ? MENU_ICONS[section.id] : undefined;
 
   return (
@@ -39,7 +43,7 @@ export function MenuPanel({ section, onClose }: MenuPanelProps) {
               </div>
             </SheetHeader>
             <div className="flex-1 overflow-y-auto px-4 py-4">
-              {section.id === "about" ? <AboutBody /> : <NotBuiltYet section={section} />}
+              {body ?? (section.id === "about" ? <AboutBody /> : <NotBuiltYet section={section} />)}
             </div>
           </>
         ) : null}

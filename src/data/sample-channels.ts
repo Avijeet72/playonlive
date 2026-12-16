@@ -1,15 +1,10 @@
-// SAMPLE DATA — temporary channels until real playlists arrive in Phase 4.
+// SAMPLE DATA — shown only while no playlist is saved on this device.
 // The two "Test" channels point at public test videos so the player can be tried.
 // Every other channel is visual only and has no stream.
 
-export type Channel = {
-  id: string;
-  number: number;
-  name: string;
-  category: string;
-  /** Missing when the channel has no stream address. */
-  streamUrl?: string;
-};
+import type { Channel } from "./channel";
+
+export type { Channel };
 
 const SAMPLE_SOURCE: ReadonlyArray<readonly [name: string, category: string, streamUrl?: string]> =
   [
