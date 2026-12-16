@@ -1,0 +1,12 @@
+# PlayON 2.0 roadmap
+
+Each phase starts only after the user explicitly approves the previous one.
+
+- [x] Phase 1 – Main layout and channel grid (awaiting approval)
+- [ ] Phase 2 – Three-dot menu
+- [ ] Phase 3 – IPTV player engine
+- [ ] Phase 4 – Playlist management
+- [ ] Phase 5 – Channel features (search, categories, favorites, recents, servers)
+- [ ] Phase 6 – Settings and data storage
+- [ ] Phase 7 – Backup and restore
+- [ ] Phase 8 – Final testing and optimization

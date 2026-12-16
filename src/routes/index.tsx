@@ -1,23 +1,62 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
+import { AppHeader } from "@/components/playon/AppHeader";
+import { ChannelGrid } from "@/components/playon/ChannelGrid";
+import { ChannelToolbar } from "@/components/playon/ChannelToolbar";
+import { PlayerPlaceholder } from "@/components/playon/PlayerPlaceholder";
+import { SAMPLE_CATEGORIES, SAMPLE_CHANNELS, SAMPLE_PLAYLIST_NAME } from "@/data/sample-channels";
+
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "PlayON 2.0 — Premium IPTV Player" },
+      {
+        name: "description",
+        content: "Watch your IPTV playlists in one place with PlayON 2.0: player and channel grid on a single screen.",
+      },
+      { property: "og:title", content: "PlayON 2.0 — Premium IPTV Player" },
+      {
+        property: "og:description",
+        content: "Watch your IPTV playlists in one place with PlayON 2.0: player and channel grid on a single screen.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
 function Index() {
+  const [activeChannelId, setActiveChannelId] = useState<string | undefined>(SAMPLE_CHANNELS[0]?.id);
+  // Phase 1: these only hold what the toolbar shows. Filtering arrives in Phase 5.
+  const [search, setSearch] = useState("");
+  const [activeCategory, setActiveCategory] = useState("All");
+
+  const activeChannel = SAMPLE_CHANNELS.find((channel) => channel.id === activeChannelId);
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="min-h-screen bg-background text-foreground">
+      <AppHeader />
+      <main className="mx-auto w-full max-w-6xl pb-6 sm:px-4 sm:pt-3">
+        <PlayerPlaceholder channel={activeChannel} />
+        <div className="flex flex-col gap-2.5 px-2 pt-2.5 sm:px-0 sm:pt-4">
+          <ChannelToolbar
+            playlistName={SAMPLE_PLAYLIST_NAME}
+            channelCount={SAMPLE_CHANNELS.length}
+            categories={SAMPLE_CATEGORIES}
+            activeCategory={activeCategory}
+            onCategoryChange={setActiveCategory}
+            search={search}
+            onSearchChange={setSearch}
+          />
+          <ChannelGrid
+            channels={SAMPLE_CHANNELS}
+            activeChannelId={activeChannelId}
+            onSelect={setActiveChannelId}
+          />
+        </div>
+      </main>
     </div>
   );
 }

@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## PlayON structure
+- UI pieces live in `src/components/playon/`, one component per file; `src/routes/index.tsx` only composes them and owns screen state. Why: phases add features without rewriting approved screens.
+- Channel/playlist data and types live in `src/data/`; components receive data through props and never import sample data directly. Why: sample data gets swapped for real playlists without touching the UI.
+- The channel grid is `grid-cols-6` with no responsive column variants; card sizes scale with `clamp()`. Why: six columns on every screen is a fixed product rule.
+- The app is dark-only: dark values sit in `:root` in `src/styles.css`, there is no `.dark` block. Why: no light theme exists.
