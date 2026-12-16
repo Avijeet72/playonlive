@@ -34,3 +34,5 @@ use the editor.
 - Channel/playlist data and types live in `src/data/`; components receive data through props and never import sample data directly. Why: sample data gets swapped for real playlists without touching the UI.
 - The channel grid is `grid-cols-6` with no responsive column variants; card sizes scale with `clamp()`. Why: six columns on every screen is a fixed product rule.
 - The app is dark-only: dark values sit in `:root` in `src/styles.css`, there is no `.dark` block. Why: no light theme exists.
+- Playback lives in `src/hooks/use-stream-player.ts`; which engine to try, and in what order, is decided by the pure functions in `src/lib/stream-plan.ts`. Why: the engine order is a product rule and must stay unit-testable.
+- `hls.js` is loaded only with a dynamic `import()` inside the player hook, never statically. Why: it is browser-only and pages are server-rendered.
