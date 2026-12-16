@@ -38,3 +38,6 @@ use the editor.
 - `hls.js` is loaded only with a dynamic `import()` inside the player hook, never statically. Why: it is browser-only and pages are server-rendered.
 - Saved playlists live on the device in IndexedDB and are read and written only through `src/lib/playlist-store.ts`; `src/hooks/use-playlists.ts` is the only caller. Why: the user chose device storage, and one door keeps data from being lost by accident.
 - Playlists are downloaded by the browser itself (`src/lib/playlist-fetch.ts`), never through a server proxy. Why: the user requires that browser security rules are not bypassed.
+- Favorites and recently watched channels are read and written only through `src/lib/library-store.ts`, called only by `src/hooks/use-channel-library.ts`; the rules for both lists are pure functions in `src/lib/channel-library.ts`. Why: same single-door rule as playlists.
+- A saved channel is identified by playlist id plus its main stream address (`channelKey`), never by its position. Why: refreshing a playlist renumbers channels.
+- Combining repeated playlist entries into one channel with several servers happens in `mergeDuplicateChannels` only. Why: the combining rule is a product decision that may change.

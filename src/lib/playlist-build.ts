@@ -1,6 +1,7 @@
 // Pure helpers that turn parsed playlist text into what the app stores and shows.
 import type { Channel } from "@/data/channel";
 
+import { mergeDuplicateChannels } from "./channel-merge";
 import type { M3uFailure, ParsedChannel } from "./m3u-parser";
 
 export const PARSE_FAILURE_TEXT: Record<M3uFailure, string> = {
@@ -12,7 +13,7 @@ export const PARSE_FAILURE_TEXT: Record<M3uFailure, string> = {
 };
 
 export function buildChannels(playlistId: string, parsed: ParsedChannel[]): Channel[] {
-  return parsed.map((entry, index) => ({
+  const entries: Channel[] = parsed.map((entry, index) => ({
     id: `${playlistId}:${index}`,
     number: index + 1,
     name: entry.name,
@@ -20,6 +21,8 @@ export function buildChannels(playlistId: string, parsed: ParsedChannel[]): Chan
     streamUrl: entry.url,
     ...(entry.logo ? { logo: entry.logo } : {}),
   }));
+  // Repeated entries of one channel become its extra servers.
+  return mergeDuplicateChannels(entries);
 }
 
 export function nameFromFile(fileName: string): string {

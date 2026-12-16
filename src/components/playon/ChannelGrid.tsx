@@ -5,11 +5,13 @@ import { ChannelCard } from "./ChannelCard";
 type ChannelGridProps = {
   channels: Channel[];
   activeChannelId: string | undefined;
+  /** Ids of the shown channels that are favorites. */
+  favoriteIds: ReadonlySet<string>;
   onSelect: (id: string) => void;
 };
 
 // Always exactly six columns — never add responsive column variants here.
-export function ChannelGrid({ channels, activeChannelId, onSelect }: ChannelGridProps) {
+export function ChannelGrid({ channels, activeChannelId, favoriteIds, onSelect }: ChannelGridProps) {
   return (
     <section aria-label="Channels">
       <div
@@ -21,6 +23,7 @@ export function ChannelGrid({ channels, activeChannelId, onSelect }: ChannelGrid
             key={channel.id}
             channel={channel}
             isActive={channel.id === activeChannelId}
+            isFavorite={favoriteIds.has(channel.id)}
             onSelect={onSelect}
           />
         ))}

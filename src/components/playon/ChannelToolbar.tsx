@@ -6,7 +6,10 @@ import { cn } from "@/lib/utils";
 type ChannelToolbarProps = {
   playlistSelector: ReactNode;
   showSampleBadge: boolean;
+  /** Channels shown after search and category filtering. */
   channelCount: number;
+  /** All channels of the playlist. */
+  totalCount: number;
   categories: string[];
   activeCategory: string;
   onCategoryChange: (category: string) => void;
@@ -14,11 +17,11 @@ type ChannelToolbarProps = {
   onSearchChange: (value: string) => void;
 };
 
-// Search and category filtering are interface only until Phase 5.
 export function ChannelToolbar({
   playlistSelector,
   showSampleBadge,
   channelCount,
+  totalCount,
   categories,
   activeCategory,
   onCategoryChange,
@@ -54,7 +57,8 @@ export function ChannelToolbar({
             </span>
           ) : null}
           <p data-testid="channel-count" className="text-xs tabular-nums text-muted-foreground">
-            <span className="font-semibold text-foreground">{channelCount}</span> channels
+            <span className="font-semibold text-foreground">{channelCount}</span>
+            {channelCount === totalCount ? " channels" : ` of ${totalCount} channels`}
           </p>
         </div>
       </div>

@@ -14,10 +14,19 @@ type Options = {
   url: string | undefined;
   /** False until the viewer has asked for playback; nothing is loaded before that. */
   active: boolean;
+  /**
+   * Called when the address could not be played by any engine. Return true when another
+   * address will be supplied instead (the channel's next server): no error is shown then.
+   */
+  onFail?: () => boolean;
 };
 
-export function useStreamPlayer({ url, active }: Options) {
+export function useStreamPlayer({ url, active, onFail }: Options) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const onFailRef = useRef(onFail);
+  useEffect(() => {
+    onFailRef.current = onFail;
+  });
   const [status, setStatus] = useState<PlayerStatus>("idle");
   const [error, setError] = useState<PlayerErrorKind | undefined>(undefined);
   const [engine, setEngine] = useState<PlaybackEngine | undefined>(undefined);
@@ -116,6 +125,7 @@ export function useStreamPlayer({ url, active }: Options) {
         const next = engines[nextIndex];
         nextIndex += 1;
         if (next === undefined) {
+          if (onFailRef.current?.() === true) return;
           setStatus("error");
           setError(reason);
           return;

@@ -1,8 +1,9 @@
-import { LoaderCircle, Play, RotateCw, TriangleAlert } from "lucide-react";
+import { Heart, LoaderCircle, Play, RotateCw, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { Channel } from "@/data/sample-channels";
+import type { Channel } from "@/data/channel";
 import { useAutoHide } from "@/hooks/use-auto-hide";
+import { useChannelServers } from "@/hooks/use-channel-servers";
 import { useStreamPlayer, type PlayerErrorKind } from "@/hooks/use-stream-player";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +17,10 @@ type VideoPlayerProps = {
   canStep: boolean;
   onPrevious: () => void;
   onNext: () => void;
+  isFavorite: boolean;
+  onToggleFavorite: () => void;
+  /** Called once each time a channel actually starts playing. */
+  onWatched: (channel: Channel) => void;
 };
 
 const ERROR_TEXT: Record<PlayerErrorKind, { title: string; detail: string }> = {
@@ -47,17 +52,25 @@ export function VideoPlayer({
   canStep,
   onPrevious,
   onNext,
+  isFavorite,
+  onToggleFavorite,
+  onWatched,
 }: VideoPlayerProps) {
   const containerRef = useRef<HTMLElement>(null);
   const controlsWereVisible = useRef(true);
+  const reportedChannel = useRef<string | undefined>(undefined);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
+  const servers = useChannelServers(channel);
   const player = useStreamPlayer({
-    url: channel?.streamUrl,
+    url: servers.url,
     active: started && channel !== undefined,
+    // When a server fails, the channel's next server is tried before any error is shown.
+    onFail: servers.fallBack,
   });
   const { status, error } = player;
   const isPlaying = status === "playing" || status === "buffering";
+  const serverCount = servers.servers.length;
   const { visible: controlsVisible, poke } = useAutoHide(status === "playing");
 
   useEffect(() => {
@@ -65,6 +78,16 @@ export function VideoPlayer({
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
+
+  useEffect(() => {
+    if (!channel || status !== "playing") {
+      if (status === "idle" || status === "error") reportedChannel.current = undefined;
+      return;
+    }
+    if (reportedChannel.current === channel.id) return;
+    reportedChannel.current = channel.id;
+    onWatched(channel);
+  }, [channel, status, onWatched]);
 
   const toggleFullscreen = useCallback(() => {
     const container = containerRef.current;
@@ -82,9 +105,15 @@ export function VideoPlayer({
     video?.webkitEnterFullscreen?.();
   }, [player.videoRef]);
 
+  // Starts again from the channel's first server.
+  const retry = () => {
+    servers.select(0);
+    player.retry();
+  };
+
   const playPause = () => {
     if (status === "idle") onStart();
-    else if (status === "error") player.retry();
+    else if (status === "error") retry();
     else player.togglePlay();
     poke();
   };
@@ -104,7 +133,14 @@ export function VideoPlayer({
     poke();
   };
 
-  const errorText = error ? ERROR_TEXT[error] : undefined;
+  const baseError = error ? ERROR_TEXT[error] : undefined;
+  const errorText =
+    baseError && error !== "no-stream" && serverCount > 1
+      ? {
+          title: "None of this channel's servers could be played",
+          detail: `All ${serverCount} servers were tried. They may be offline, in a format this browser cannot play, or not allow playback on other websites.`,
+        }
+      : baseError;
 
   return (
     <section
@@ -113,6 +149,7 @@ export function VideoPlayer({
       data-testid="player"
       data-status={status}
       data-engine={player.engine ?? "none"}
+      data-server={serverCount > 0 ? servers.index + 1 : 0}
       onPointerMove={(event) => {
         if (event.pointerType === "mouse") poke();
       }}
@@ -127,11 +164,7 @@ export function VideoPlayer({
         aria-hidden="true"
         className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,var(--player-glow),transparent_65%)]"
       />
-      <video
-        ref={player.videoRef}
-        playsInline
-        className="absolute inset-0 size-full object-contain"
-      />
+      <video ref={player.videoRef} playsInline className="absolute inset-0 size-full object-contain" />
       <div
         aria-hidden="true"
         className="absolute inset-0"
@@ -158,12 +191,13 @@ export function VideoPlayer({
             role="status"
             className="flex flex-col items-center gap-1.5 rounded-lg bg-background/60 px-3 py-2 text-center"
           >
-            <LoaderCircle
-              className="size-6 animate-spin text-primary sm:size-8"
-              aria-hidden="true"
-            />
+            <LoaderCircle className="size-6 animate-spin text-primary sm:size-8" aria-hidden="true" />
             <p className="text-[11px] text-foreground/90 sm:text-sm">
-              {status === "loading" ? "Loading stream…" : "Buffering…"}
+              {status === "buffering"
+                ? "Buffering…"
+                : serverCount > 1
+                  ? `Loading server ${servers.index + 1} of ${serverCount}…`
+                  : "Loading stream…"}
             </p>
           </div>
         ) : null}
@@ -182,7 +216,7 @@ export function VideoPlayer({
             {error !== "no-stream" ? (
               <button
                 type="button"
-                onClick={player.retry}
+                onClick={retry}
                 className="mt-1 inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-secondary px-3 text-[11px] font-medium text-foreground outline-hidden transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <RotateCw className="size-3" aria-hidden="true" />
@@ -203,11 +237,11 @@ export function VideoPlayer({
         )}
       >
         {channel ? (
-          <div className="pointer-events-none flex items-end gap-2 px-1.5">
+          <div className="flex items-end gap-2 px-1.5">
             <span className="rounded-sm bg-primary px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-primary-foreground sm:text-xs">
               {String(channel.number).padStart(2, "0")}
             </span>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p
                 data-testid="player-channel-name"
                 className="truncate font-display text-sm font-semibold leading-tight text-foreground sm:text-lg"
@@ -218,6 +252,22 @@ export function VideoPlayer({
                 {channel.category}
               </p>
             </div>
+            <button
+              type="button"
+              aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
+              aria-pressed={isFavorite}
+              onClick={() => {
+                onToggleFavorite();
+                poke();
+              }}
+              className={cn(
+                "grid size-9 shrink-0 place-items-center rounded-full outline-hidden transition-colors hover:bg-foreground/15 focus-visible:ring-2 focus-visible:ring-ring",
+                controlsVisible && "pointer-events-auto",
+                isFavorite ? "text-primary" : "text-foreground",
+              )}
+            >
+              <Heart className={cn("size-[18px]", isFavorite && "fill-current")} aria-hidden="true" />
+            </button>
           </div>
         ) : null}
         <div className={controlsVisible ? "pointer-events-auto" : undefined}>
@@ -232,6 +282,13 @@ export function VideoPlayer({
             volume={player.volume}
             onToggleMute={player.toggleMute}
             onVolumeChange={player.setVolume}
+            serverCount={serverCount}
+            serverIndex={servers.index}
+            onNextServer={() => {
+              servers.select((servers.index + 1) % serverCount);
+              if (status === "error") player.retry();
+              poke();
+            }}
             isFullscreen={isFullscreen}
             onToggleFullscreen={toggleFullscreen}
           />

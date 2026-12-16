@@ -29,14 +29,12 @@ export const MENU_SECTIONS: MenuSection[] = [
     id: "favorites",
     label: "Favorites",
     description: "Channels you mark as favorites, kept in one place.",
-    plannedPhase: 5,
     group: "library",
   },
   {
     id: "recent",
     label: "Recently Watched",
     description: "The channels you watched most recently.",
-    plannedPhase: 5,
     group: "library",
   },
   {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Channel } from "@/data/channel";
 import type { Playlist, PlaylistActionResult, PlaylistSource } from "@/data/playlists";
+import { mergeDuplicateChannels } from "@/lib/channel-merge";
 import { parseM3u } from "@/lib/m3u-parser";
 import {
   buildChannels,
@@ -28,6 +29,31 @@ function newId(): string {
   return typeof crypto.randomUUID === "function"
     ? crypto.randomUUID()
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+function combinedNote(entries: number, channels: number): string {
+  const combined = entries - channels;
+  if (combined <= 0) return "";
+  return combined === 1
+    ? " 1 repeated entry was combined as an extra server."
+    : ` ${combined} repeated entries were combined as extra servers.`;
+}
+
+// Playlists saved before channels could have several servers still hold repeated
+// entries. They are combined when read, and the combined list is saved back.
+async function loadCombinedChannels(
+  playlistId: string,
+  index: Playlist[],
+): Promise<{ list: Channel[]; index: Playlist[] }> {
+  const stored = await loadPlaylistChannels(playlistId);
+  const list = mergeDuplicateChannels(stored);
+  if (list.length === stored.length) return { list, index };
+  const nextIndex = index.map((playlist) =>
+    playlist.id === playlistId ? { ...playlist, channelCount: list.length } : playlist,
+  );
+  await savePlaylistChannels(playlistId, list);
+  await savePlaylistIndex(nextIndex);
+  return { list, index: nextIndex };
 }
 
 function skippedNote(skipped: number): string {
@@ -63,11 +89,13 @@ export function usePlaylists() {
         const index = await loadPlaylistIndex();
         const storedActive = await loadActivePlaylistId();
         const active = index.find((playlist) => playlist.id === storedActive) ?? index[0];
-        const list = active ? await loadPlaylistChannels(active.id) : [];
+        const loaded = active
+          ? await loadCombinedChannels(active.id, index)
+          : { list: [], index };
         if (cancelled) return;
-        setPlaylists(index);
+        setPlaylists(loaded.index);
         setActiveId(active?.id);
-        setChannels(list);
+        setChannels(loaded.list);
       } catch {
         // Storage is unavailable (for example in some private windows): start with nothing saved.
       } finally {
@@ -81,22 +109,26 @@ export function usePlaylists() {
   }, [setPlaylists, setActiveId]);
 
   const activate = useCallback(
-    async (playlistId: string) => {
-      if (!playlistsRef.current.some((playlist) => playlist.id === playlistId)) return;
-      if (activeIdRef.current === playlistId) return;
+    // Resolves to the opened playlist's channels, or to undefined when it could not be opened.
+    async (playlistId: string): Promise<Channel[] | undefined> => {
+      if (!playlistsRef.current.some((playlist) => playlist.id === playlistId)) return undefined;
+      if (activeIdRef.current === playlistId) return undefined;
       setChannelsLoading(true);
       try {
-        const list = await loadPlaylistChannels(playlistId);
+        const loaded = await loadCombinedChannels(playlistId, playlistsRef.current);
+        setPlaylists(loaded.index);
         setActiveId(playlistId);
-        setChannels(list);
+        setChannels(loaded.list);
         await saveActivePlaylistId(playlistId);
+        return loaded.list;
       } catch {
         // Keep showing the playlist that was open.
+        return undefined;
       } finally {
         setChannelsLoading(false);
       }
     },
-    [setActiveId],
+    [setActiveId, setPlaylists],
   );
 
   const addFromText = useCallback(
@@ -128,7 +160,7 @@ export function usePlaylists() {
       setChannels(list);
       return {
         ok: true,
-        message: `Added “${name}” with ${channelCountLabel(list.length)}.${skippedNote(parsed.skipped)}`,
+        message: `Added “${name}” with ${channelCountLabel(list.length)}.${combinedNote(parsed.channels.length, list.length)}${skippedNote(parsed.skipped)}`,
       };
     },
     [setPlaylists, setActiveId],
@@ -205,7 +237,7 @@ export function usePlaylists() {
       if (activeIdRef.current === playlistId) setChannels(list);
       return {
         ok: true,
-        message: `Refreshed “${playlist.name}”: ${channelCountLabel(list.length)}.${skippedNote(parsed.skipped)}`,
+        message: `Refreshed “${playlist.name}”: ${channelCountLabel(list.length)}.${combinedNote(parsed.channels.length, list.length)}${skippedNote(parsed.skipped)}`,
       };
     },
     [setPlaylists],
@@ -240,7 +272,9 @@ export function usePlaylists() {
       const wasActive = activeIdRef.current === playlistId;
       const nextActive = wasActive ? next[0] : undefined;
       try {
-        const nextChannels = nextActive ? await loadPlaylistChannels(nextActive.id) : [];
+        const nextChannels = nextActive
+          ? (await loadCombinedChannels(nextActive.id, next)).list
+          : [];
         await savePlaylistIndex(next);
         await deletePlaylistChannels(playlistId);
         if (wasActive) {

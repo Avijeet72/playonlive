@@ -50,6 +50,8 @@ const SAMPLE_SOURCE: ReadonlyArray<readonly [name: string, category: string, str
   ];
 
 export const SAMPLE_PLAYLIST_NAME = "Sample Playlist";
+/** Stands in for a playlist id wherever the sample channels are in use. */
+export const SAMPLE_PLAYLIST_ID = "sample";
 
 export const SAMPLE_CHANNELS: Channel[] = SAMPLE_SOURCE.map(
   ([name, category, streamUrl], index) => ({
