@@ -4,7 +4,9 @@ import { useState } from "react";
 import { AppHeader } from "@/components/playon/AppHeader";
 import { ChannelGrid } from "@/components/playon/ChannelGrid";
 import { ChannelToolbar } from "@/components/playon/ChannelToolbar";
+import { MenuPanel } from "@/components/playon/MenuPanel";
 import { PlayerPlaceholder } from "@/components/playon/PlayerPlaceholder";
+import { MENU_SECTIONS, type MenuSectionId } from "@/data/menu-sections";
 import { SAMPLE_CATEGORIES, SAMPLE_CHANNELS, SAMPLE_PLAYLIST_NAME } from "@/data/sample-channels";
 
 export const Route = createFileRoute("/")({
@@ -33,11 +35,14 @@ function Index() {
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
 
+  const [openSectionId, setOpenSectionId] = useState<MenuSectionId | undefined>(undefined);
+
+  const openSection = MENU_SECTIONS.find((section) => section.id === openSectionId);
   const activeChannel = SAMPLE_CHANNELS.find((channel) => channel.id === activeChannelId);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <AppHeader />
+      <AppHeader menuSections={MENU_SECTIONS} onMenuSelect={setOpenSectionId} />
       <main className="mx-auto w-full max-w-6xl pb-6 sm:px-4 sm:pt-3">
         <PlayerPlaceholder channel={activeChannel} />
         <div className="flex flex-col gap-2.5 px-2 pt-2.5 sm:px-0 sm:pt-4">
@@ -57,6 +62,7 @@ function Index() {
           />
         </div>
       </main>
+      <MenuPanel section={openSection} onClose={() => setOpenSectionId(undefined)} />
     </div>
   );
 }

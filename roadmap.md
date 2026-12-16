@@ -2,8 +2,8 @@
 
 Each phase starts only after the user explicitly approves the previous one.
 
-- [x] Phase 1 – Main layout and channel grid (awaiting approval)
-- [ ] Phase 2 – Three-dot menu
+- [x] Phase 1 – Main layout and channel grid (approved)
+- [x] Phase 2 – Three-dot menu (awaiting approval)
 - [ ] Phase 3 – IPTV player engine
 - [ ] Phase 4 – Playlist management
 - [ ] Phase 5 – Channel features (search, categories, favorites, recents, servers)

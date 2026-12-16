@@ -1,6 +1,15 @@
-import { MoreVertical, Play } from "lucide-react";
+import { Play } from "lucide-react";
 
-export function AppHeader() {
+import type { MenuSection, MenuSectionId } from "@/data/menu-sections";
+
+import { MainMenu } from "./MainMenu";
+
+type AppHeaderProps = {
+  menuSections: MenuSection[];
+  onMenuSelect: (id: MenuSectionId) => void;
+};
+
+export function AppHeader({ menuSections, onMenuSelect }: AppHeaderProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-md">
       <div className="mx-auto flex h-11 w-full max-w-6xl items-center justify-between px-3 sm:px-4">
@@ -15,15 +24,7 @@ export function AppHeader() {
             </span>
           </h1>
         </div>
-        {/* Visual only in Phase 1 — the menu itself arrives in Phase 2. */}
-        <button
-          type="button"
-          aria-label="Menu"
-          aria-disabled="true"
-          className="grid size-8 shrink-0 place-items-center rounded-full text-foreground/80 outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <MoreVertical className="size-5" aria-hidden="true" />
-        </button>
+        <MainMenu sections={menuSections} onSelect={onMenuSelect} />
       </div>
     </header>
   );
